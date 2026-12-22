@@ -5,174 +5,317 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jurisdiction — every line drawn through an East Lakeview address</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@110..125,600..800&family=Libre+Franklin:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
+/* lakeview:start v2
+   The shared look for every Lakeview app. Source of truth:
+   github.com/caseyhudetz/lab-template/blob/main/design/lakeview.css
+   Do not edit this copy. Change the source, then run design/sync.mjs. */
+:root {
+  color-scheme: light;
+
+  /* color */
+  --paper: #FAFAF8;      /* page background */
+  --surface: #FFFFFF;    /* cards, sheets, inputs, header */
+  --wash: #EEECE6;       /* quiet fill: tags, empty states, map ground */
+  --ink: #0B0D0F;        /* text, strong borders, selected controls */
+  --dim: #5B6470;        /* secondary text */
+  --line: #C9CDD3;       /* hairlines and dividers */
+  --hot: #E4002B;        /* the one accent: primary action, live markers */
+  --ok: #0B7A38;         /* resolved, cleared, good */
+  --warn: #F0B44A;       /* pending, fills only */
+  --info: #0E6FD8;       /* you are here, focus ring */
+  --hot-wash: #FDEDEF;   /* tinted notices, one per status */
+  --ok-wash: #EAF5EE;
+  --warn-wash: #FDF4E3;
+  --warn-ink: #7A4A0E;   /* pending as text */
+
+  /* data: high, middle, low. Always in this order, always with a key */
+  --data-1: #E4002B;
+  --data-2: #E58A00;
+  --data-3: #3B6E8F;
+  --data-0: #A3A9B1;     /* no value, or everything else */
+
+  /* maps drawn by the app itself */
+  --map-land: #EEECE6;
+  --map-street: #D6D3CA;
+  --map-major: #B9B5AA;
+  --map-park: #D3DEC8;
+  --map-water: #C5D8E1;
+  --map-label: #6B6F73;
+
+  /* type */
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-body: "Public Sans", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* space, shape, depth */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px;
+  --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --radius-sm: 2px; --radius-md: 12px; --radius-lg: 20px; --radius-pill: 999px;
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+/* base */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 16px/1.5 var(--font-body); -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+
+/* header: the same bar on every app. Name first, red full stop, controls right */
+.lv-bar {
+  display: flex; align-items: center; gap: var(--space-4);
+  min-height: 60px; padding: var(--space-2) var(--space-4);
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--space-2));
+  background: var(--surface); border-bottom: 2px solid var(--ink);
+}
+.lv-name {
+  margin: 0; white-space: nowrap; color: var(--ink); text-decoration: none;
+  font: 800 32px/1 var(--font-display); letter-spacing: 0; text-transform: uppercase;
+}
+.lv-name::after { content: "."; color: var(--hot); }
+.lv-bar__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+
+/* headings and text */
+.lv-title { margin: 0; font: 800 32px/1.05 var(--font-display); letter-spacing: 0; }
+.lv-lede { margin: 0; font: 400 16px/1.5 var(--font-body); color: var(--dim); }
+.lv-num { font: 800 32px/1 var(--font-display); letter-spacing: 0; }
+.lv-data { font: 500 12px/1.35 var(--font-data); letter-spacing: 0; }
+
+/* button */
+.lv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--ink); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink);
+  font: 600 16px/1.25 var(--font-body); text-decoration: none; cursor: pointer;
+}
+.lv-btn--primary { background: var(--hot); border-color: var(--hot); color: var(--surface); }
+.lv-btn--dark { background: var(--ink); color: var(--surface); }
+.lv-btn--ghost { background: transparent; border-color: transparent; color: var(--dim); }
+.lv-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.lv-btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* segmented control: pick one of a few views */
+.lv-seg { display: inline-flex; border: 2px solid var(--ink); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
+.lv-seg button { min-height: 40px; padding: 0 var(--space-3); border: 0; background: transparent; font: 600 14px/1 var(--font-body); cursor: pointer; }
+.lv-seg button[aria-pressed="true"], .lv-seg button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
+.lv-seg button:focus-visible { outline-offset: -4px; }
+
+/* field. 16px text keeps iOS from zooming on focus */
+.lv-field {
+  width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--ink); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--font-body);
+}
+.lv-field::placeholder { color: var(--dim); opacity: 1; }
+
+/* card, tag, notice */
+.lv-card {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-4); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.lv-card__title { margin: 0; font: 600 20px/28px var(--font-body); }
+.lv-card__body { margin: 0; font: 400 14px/20px var(--font-body); color: var(--dim); }
+.lv-card__meta { font: 500 12px/16px var(--font-data); color: var(--dim); }
+.lv-tag {
+  display: inline-block; padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm); background: var(--wash); color: var(--ink);
+  font: 500 12px/16px var(--font-data);
+}
+.lv-tag--ok { background: var(--ok); color: var(--surface); }
+.lv-tag--warn { background: var(--warn); color: var(--ink); }
+.lv-note { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--wash); font: 400 14px/20px var(--font-body); }
+.lv-note--hot { background: var(--hot-wash); }
+.lv-note--ok { background: var(--ok-wash); }
+.lv-note--warn { background: var(--warn-wash); color: var(--warn-ink); }
+
+/* sheet */
+.lv-sheet {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-6); background: var(--surface);
+  border: 1px solid var(--line); border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-1);
+}
+.lv-sheet__grab { width: 44px; height: 5px; margin: 0 auto var(--space-1); border-radius: var(--radius-pill); background: var(--line); }
+.lv-sheet__title { margin: 0; font: 800 32px/34px var(--font-display); }
+.lv-sheet__row { display: flex; gap: var(--space-2); }
+
+/* controls that float on a map */
+.lv-mapbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 1px solid var(--line);
+  border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+  font: 600 20px/1 var(--font-body); box-shadow: var(--shadow-1); cursor: pointer;
+}
+.leaflet-container { background: var(--map-land); font-family: var(--font-body); }
+.leaflet-container .leaflet-control-zoom { border: 0; box-shadow: var(--shadow-1); border-radius: var(--radius-md); overflow: hidden; }
+.leaflet-container .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; font-size: 20px; background: var(--surface); color: var(--ink); border-color: var(--line); }
+.leaflet-container .leaflet-popup-content-wrapper { border-radius: var(--radius-md); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
+.leaflet-container .leaflet-tooltip { border: 0; border-radius: var(--radius-sm); background: var(--ink); color: var(--surface); box-shadow: none; font: 500 12px/16px var(--font-body); }
+.leaflet-container .leaflet-tooltip::before { display: none; }
+
+/* footer: where the data came from, then the link home */
+.lv-foot { padding: var(--space-4); border-top: 1px solid var(--line); color: var(--dim); font: 400 14px/20px var(--font-body); }
+.lv-foot a { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+/* lakeview:end */
+
+
+/* Ten kinds of boundary need ten colors. They belong to this app, not to the
+   shared system, and only ever mark the lines and the group they key to. */
 :root{
-  --paper:#FBFAF7; --paper-2:#F1EFE9; --ink:#0F1A21; --body:#2C3A43;
-  --muted:#5F707B; --rule:#E1DED5; --rule-2:#CFCBC0;
-  --night:#0A151D; --night-2:#132430; --night-rule:#22394A; --night-text:#DCE7ED;
-  --flag:#E8324F;
   --g1:#E8433F; --g2:#8B5CF6; --g3:#12A169; --g4:#DB8500; --g5:#2E8FE0;
   --g6:#0FA5A0; --g7:#D14D9B; --g8:#7C9E14; --g9:#B8642A; --g0:#4C6D86;
 }
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:var(--paper);color:var(--body);
-  font-family:"Libre Franklin",system-ui,sans-serif;font-size:15px;line-height:1.5;
-  -webkit-font-smoothing:antialiased}
-h1,h2{font-family:"Archivo","Libre Franklin",sans-serif;font-variation-settings:"wdth" 118}
+html,body{height:100%}
 
 #app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
-#top{flex:0 0 auto;background:var(--night);color:var(--night-text);display:flex;align-items:center;
-  gap:24px;padding:0 22px;height:66px;border-bottom:1px solid var(--night-rule);z-index:30}
-#top h1{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:0;color:#fff;white-space:nowrap}
-#top h1 .mark{color:var(--flag)}
+#top{flex:0 0 auto;z-index:30}
 #lower{flex:1 1 auto;display:flex;min-height:0}
-#rail{width:466px;flex:0 0 466px;overflow-y:auto;background:var(--paper);border-right:1px solid var(--rule-2)}
-#map{flex:1;background:var(--night);position:relative}
-.leaflet-container{background:var(--night);font-family:inherit}
-.ghost{filter:invert(1) hue-rotate(186deg) saturate(.12) brightness(.92) contrast(.78);opacity:.42}
+#rail{width:466px;flex:0 0 466px;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line)}
+#map{flex:1;background:var(--map-land);position:relative}
+.ghost{filter:grayscale(1) contrast(.85) brightness(1.1);opacity:.42}
 
 /* search */
 #search{position:relative;flex:1 1 auto;max-width:460px}
-#q{width:100%;font:inherit;font-size:14px;color:#fff;background:var(--night-2);
-  border:1px solid var(--night-rule);border-radius:3px;padding:9px 12px 9px 34px}
-#q::placeholder{color:#6D8494}
-#q:focus{outline:none;border-color:var(--flag);background:#0F1F2A}
+#q{padding-left:36px;padding-right:36px}
 #search .pin{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:11px;height:11px;
-  border-radius:50%;border:2px solid #6D8494;pointer-events:none}
+  border-radius:50%;border:2px solid var(--dim);pointer-events:none}
 #clearq{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;
-  color:#6D8494;font:inherit;font-size:17px;line-height:1;cursor:pointer;padding:3px 5px;display:none}
+  color:var(--dim);font:inherit;font-size:17px;line-height:1;cursor:pointer;padding:3px 5px;display:none}
 #clearq.on{display:block}
-#clearq:hover{color:#fff}
-#hits{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--paper);
-  border:1px solid var(--rule-2);border-radius:3px;overflow:hidden;z-index:60;
-  box-shadow:0 14px 34px rgba(10,21,29,.32)}
+#clearq:hover{color:var(--ink)}
+#hits{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;z-index:60;
+  box-shadow:var(--shadow-1)}
 #hits:empty{display:none}
-#hits button{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;color:var(--ink);
-  background:transparent;border:0;border-top:1px solid var(--rule);padding:10px 13px;cursor:pointer}
+#hits button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);
+  background:transparent;border:0;border-top:1px solid var(--line);padding:10px 13px;cursor:pointer}
 #hits button:first-child{border-top:0}
-#hits button:hover,#hits button.sel{background:var(--paper-2);outline:none}
-#hits .msg{padding:11px 13px;font-size:13px;color:var(--muted)}
+#hits button:hover,#hits button.sel{background:var(--wash);outline:none}
+#hits .msg{padding:11px 13px;font-size:14px;color:var(--dim)}
 
 /* standing */
-.standing{padding:26px 28px 22px;border-bottom:1px solid var(--rule)}
-.standing .where{font-family:"Archivo",sans-serif;font-variation-settings:"wdth" 118;
-  font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em;color:var(--ink);
+.standing{padding:26px 28px 22px;border-bottom:1px solid var(--line)}
+.standing .where{font-family:var(--font-display);
+  font-size:36px;font-weight:800;line-height:1.02;color:var(--ink);
   margin:0 0 9px;text-wrap:balance}
-.standing .sub{margin:0;font-size:14px;color:var(--muted);font-weight:300;max-width:44ch}
+.standing .sub{margin:0;font-size:14px;color:var(--dim);font-weight:400;max-width:44ch}
 .standing .sub b{font-weight:600;color:var(--ink)}
 .tryit{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
-.tryit button{font:inherit;font-size:12.5px;font-weight:500;color:var(--ink);background:var(--paper-2);
-  border:1px solid var(--rule-2);border-radius:2px;padding:6px 10px;cursor:pointer}
-.tryit button:hover{border-color:var(--flag);color:var(--flag)}
+.tryit button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);
+  border:2px solid var(--ink);border-radius:var(--radius-md);min-height:44px;padding:0 14px;cursor:pointer}
+.tryit button:hover{background:var(--wash)}
 body.hasaddr .tryit{display:none}
 
 /* toolbar */
-.bar{display:flex;gap:7px;align-items:center;padding:11px 28px;border-bottom:1px solid var(--rule);
-  position:sticky;top:0;background:var(--paper);z-index:10}
-.bar button{font:inherit;font-size:12.5px;font-weight:500;color:var(--ink);background:transparent;
-  border:1px solid var(--rule-2);border-radius:2px;padding:5px 10px;cursor:pointer}
-.bar button:hover{background:var(--paper-2);border-color:var(--ink)}
-.bar .tally{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:7px;align-items:center;padding:11px 28px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--surface);z-index:10}
+.bar button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);
+  border:2px solid var(--ink);border-radius:var(--radius-md);min-height:40px;padding:0 12px;cursor:pointer}
+.bar button:hover{background:var(--wash);border-color:var(--ink)}
+.bar .tally{margin-left:auto;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 
 /* groups */
-.grp{border-bottom:1px solid var(--rule)}
+.grp{border-bottom:1px solid var(--line)}
 .ghead{display:flex;align-items:center;gap:11px;width:100%;text-align:left;font:inherit;color:var(--ink);
   background:transparent;border:0;padding:15px 28px;cursor:pointer}
-.ghead:hover{background:var(--paper-2)}
+.ghead:hover{background:var(--wash)}
 .gbead{width:9px;height:9px;border-radius:50%;background:var(--c);flex:0 0 9px}
-.gname{font-size:15px;font-weight:600;letter-spacing:-.01em}
-.gtally{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;
-  padding:2px 7px;border:1px solid var(--rule-2);border-radius:9px}
-.grp.live .gtally{color:#fff;background:var(--c);border-color:var(--c)}
-.chev{width:9px;height:9px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);
+.gname{font-size:16px;font-weight:600;}
+.gtally{margin-left:auto;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;
+  padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius-pill);font-family:var(--font-data)}
+.grp.live .gtally{color:var(--surface);background:var(--ink);border-color:var(--ink)}
+.chev{width:9px;height:9px;border-right:1.6px solid var(--dim);border-bottom:1.6px solid var(--dim);
   transform:rotate(45deg);margin-left:2px;margin-top:-4px;transition:transform .16s}
 .grp.open .chev{transform:rotate(-135deg);margin-top:2px}
 .gbody{display:none;padding:0 28px 14px}
 .grp.open .gbody{display:block}
-.gsub{margin:-4px 0 12px;font-size:13px;color:var(--muted);font-weight:300;max-width:43ch}
+.gsub{margin:-4px 0 12px;font-size:14px;color:var(--dim);font-weight:400;max-width:43ch}
 
 /* rows */
-.row{border-top:1px solid var(--rule);padding:10px 0}
+.row{border-top:1px solid var(--line);padding:10px 0}
 .rows .row:first-child{border-top:0}
 .rline{display:flex;align-items:flex-start;gap:11px}
 .cb{width:15px;height:15px;margin:3px 0 0;accent-color:var(--c);flex:0 0 15px;cursor:pointer}
 .spacer{width:15px;flex:0 0 15px}
 .rmain{flex:1 1 auto;text-align:left;font:inherit;color:inherit;background:transparent;border:0;
   padding:0;cursor:pointer}
-.rname{display:block;font-size:12.5px;color:var(--muted)}
-.rval{display:block;font-size:16.5px;font-weight:600;color:var(--ink);letter-spacing:-.015em;
-  margin-top:1px;text-wrap:pretty}
-.rval.nil{font-weight:300;color:var(--muted);font-size:15px}
-.rwho{font-size:13px;margin-top:3px;color:var(--ink);font-weight:500}
-.rmeta{font-size:12.5px;margin-top:2px;color:var(--muted);font-weight:300}
+.rname{display:block;font-size:14px;color:var(--dim)}
+.rval{display:block;font-size:16.5px;font-weight:600;color:var(--ink);margin-top:1px;text-wrap:pretty}
+.rval.nil{font-weight:400;color:var(--dim);font-size:15px}
+.rwho{font-size:14px;margin-top:3px;color:var(--ink);font-weight:500}
+.rmeta{font-size:14px;margin-top:2px;color:var(--dim);font-weight:400}
 .rtoggle{flex:0 0 auto;width:20px;height:20px;border:0;background:transparent;cursor:pointer;
   position:relative;margin-top:2px}
-.rtoggle:before,.rtoggle:after{content:"";position:absolute;background:var(--rule-2);left:50%;top:50%}
+.rtoggle:before,.rtoggle:after{content:"";position:absolute;background:var(--line);left:50%;top:50%}
 .rtoggle:before{width:10px;height:1.6px;transform:translate(-50%,-50%)}
 .rtoggle:after{width:1.6px;height:10px;transform:translate(-50%,-50%);transition:transform .16s}
 .row.open .rtoggle:after{transform:translate(-50%,-50%) scaleY(0)}
 .rtoggle:hover:before,.rtoggle:hover:after{background:var(--ink)}
 .detail{display:none;padding:9px 0 4px 26px;border-left:2px solid var(--c);margin:9px 0 2px 6px}
 .row.open .detail{display:block}
-.detail p{margin:0 0 10px;font-size:13.5px;line-height:1.58;color:var(--body);max-width:45ch;font-weight:300}
+.detail p{margin:0 0 10px;font-size:14px;line-height:1.58;color:var(--ink);max-width:45ch;font-weight:400}
 .links{display:flex;flex-wrap:wrap;gap:6px}
-.links a{font-size:12.5px;font-weight:500;color:var(--ink);text-decoration:none;
-  border:1px solid var(--rule-2);border-radius:2px;padding:4px 9px}
+.links a{font-size:14px;font-weight:500;color:var(--ink);text-decoration:none;
+  border:1px solid var(--line);border-radius:var(--radius-md);padding:4px 9px}
 .links a:hover{border-color:var(--c);color:var(--c)}
 
 .tail{padding:24px 28px 34px}
-.tail h2{font-size:15px;font-weight:700;color:var(--ink);margin:0 0 4px;letter-spacing:-.01em}
-.colophon{padding:22px 28px 40px;border-top:1px solid var(--rule);color:var(--muted);
-  font-size:12.5px;font-weight:300;background:var(--paper-2)}
+.tail h2{font:800 28px/1.05 var(--font-display);color:var(--ink);margin:0 0 4px;}
+.colophon{padding:22px 28px 40px;border-top:1px solid var(--line);color:var(--dim);
+  font-size:14px;font-weight:400;background:var(--wash)}
 .colophon p{margin:0 0 9px;max-width:46ch}
-.colophon a{color:var(--muted)}
+.colophon a{color:var(--dim)}
 
-.leaflet-tooltip.tip{background:#fff;color:var(--ink);border:0;box-shadow:0 4px 16px rgba(0,0,0,.4);
-  border-radius:2px;font-size:12px;font-weight:600;padding:4px 8px}
-.leaflet-tooltip.tip:before{display:none}
-.here{width:14px;height:14px;background:var(--flag);border-radius:50%;
-  box-shadow:0 0 0 3px var(--night),0 0 0 5px var(--flag),0 0 22px rgba(232,50,79,.85)}
-.nearpin{width:9px;height:9px;background:var(--g0);border-radius:50%;box-shadow:0 0 0 2px var(--night)}
-.attrib{position:absolute;left:0;bottom:0;z-index:500;padding:5px 11px;font-size:10.5px;
-  color:#7E96A5;background:rgba(10,21,29,.82)}
-.attrib a{color:#7E96A5}
-.leaflet-bar a{background:var(--night-2);color:var(--night-text);border-color:var(--night-rule)}
-.leaflet-bar a:hover{background:#1B303E;color:#fff}
+.here{width:14px;height:14px;background:var(--hot);border-radius:50%;
+  box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--hot),var(--shadow-1)}
+.nearpin{width:9px;height:9px;background:var(--g0);border-radius:50%;box-shadow:0 0 0 2px var(--map-land)}
+.attrib{position:absolute;left:0;bottom:0;z-index:500;padding:5px 11px;font-size:12px;
+  color:var(--dim);background:rgba(255,255,255,.85)}
+.attrib a{color:var(--dim)}
 #prompt{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;
   justify-content:center;pointer-events:none;z-index:900}
-#prompt div{background:rgba(10,21,29,.86);border:1px solid var(--night-rule);border-radius:3px;
-  padding:13px 18px;color:var(--night-text);font-size:13.5px;max-width:340px;text-align:center;font-weight:300}
+#prompt div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-1);
+  padding:13px 18px;color:var(--ink);font-size:14px;max-width:340px;text-align:center;font-weight:400}
 body.hasaddr #prompt{display:none}
 
-*:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
 
 @media (max-width:940px){
   html,body{height:auto}
   #app{height:auto;overflow:visible}
-  #top{height:auto;flex-wrap:wrap;gap:12px;padding:14px 18px}
+  #top{flex-wrap:wrap;gap:12px;padding-top:14px;padding-bottom:14px}
   #search{max-width:none;flex:1 1 100%}
   #lower{display:flex;flex-direction:column}
   #map{order:-1;position:sticky;top:0;height:46vh;flex:0 0 46vh}
   #rail{order:1;width:100%;flex:1 1 auto;border-right:0;overflow:visible;height:auto}
   .standing,.bar,.ghead,.tail,.colophon,.gbody{padding-left:18px;padding-right:18px}
-  .standing .where{font-size:22px}
-  .bar{top:46vh;overflow-x:auto;scrollbar-width:none}
+  .standing .where{font-size:32px}
+  .bar{gap:6px;top:46vh;overflow-x:auto;scrollbar-width:none}
   .bar::-webkit-scrollbar{display:none}
   .bar button,.bar .tally{white-space:nowrap;flex:0 0 auto}
+  .bar button{padding:0 9px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="top">
-    <h1>Jurisdiction<span class="mark">.</span></h1>
+  <header id="top" class="lv-bar">
+    <h1 class="lv-name">Jurisdiction</h1>
     <div id="search">
       <span class="pin"></span>
-      <input id="q" type="text" autocomplete="off" spellcheck="false" autofocus
+      <input id="q" class="lv-field" type="text" autocomplete="off" spellcheck="false" autofocus
              placeholder="Search an East Lakeview address" aria-label="Search an address">
       <button id="clearq" aria-label="Clear">&times;</button>
       <div id="hits" role="listbox"></div>
@@ -193,7 +336,7 @@ body.hasaddr #prompt{display:none}
       </div>
       <div id="strata"></div>
       <div class="tail" id="tail"></div>
-      <div class="colophon">
+      <div class="colophon lv-foot">
         <p>Boundaries come from the City of Chicago's own ArcGIS service and the open data portal, clipped to East Lakeview, then tested against your address point in the browser. Search covers Diversey to Irving Park, the lake to Racine, because that is the extent of the data loaded here.</p>
         <p>Responsibility notes are drawn from CDOT, Streets and Sanitation, Water Management, the Park District and the ward office. Programmes and prices change. Treat the links as the authority and this as the map of where to look.</p>
         <p>Base map <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Geocoding by Nominatim.</p>
@@ -409,7 +552,7 @@ const tail=document.getElementById("tail");
 tail.innerHTML=`<h2>Yours, but not on this map</h2>
   <p class="gsub">Five more jurisdictions claim any address here. The city does not publish their boundaries, so they live with the county and the state.</p><div class="rows"></div>`;
 DATA.unmapped.forEach(u=>{
-  const r=document.createElement("div");r.className="row";r.style.setProperty("--c","var(--muted)");
+  const r=document.createElement("div");r.className="row";r.style.setProperty("--c","var(--dim)");
   r.innerHTML=`<div class="rline"><span class="spacer"></span>
     <button class="rmain"><span class="rname">${u.label}</span><span class="rval">${u.you}</span>
       ${u.who?`<span class="rwho">Currently ${u.who}</span>`:""}</button>
