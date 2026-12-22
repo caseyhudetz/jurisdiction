@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jurisdiction — every line drawn through an East Lakeview address</title>
+<title>Jurisdiction: who is responsible for this spot in East Lakeview?</title>
+<meta name="description" content="Type an East Lakeview address to see its ward, districts and schools, and who owns the sidewalk, the tree and the pipe out front.">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -217,6 +219,9 @@ html,body{height:100%}
 .tryit button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);
   border:2px solid var(--ink);border-radius:var(--radius-md);min-height:44px;padding:0 14px;cursor:pointer}
 .tryit button:hover{background:var(--wash)}
+.tryit .lv-btn--primary,.tryit .lv-btn--primary:hover{background:var(--hot);border-color:var(--hot);color:var(--surface)}
+#locmsg{flex:1 1 100%;margin:0;font-size:14px;color:var(--dim)}
+#locmsg:empty{display:none}
 body.hasaddr .tryit{display:none}
 
 /* toolbar */
@@ -315,7 +320,7 @@ body.hasaddr #prompt{display:none}
     <h1 class="lv-name">Jurisdiction</h1>
     <div id="search">
       <span class="pin"></span>
-      <input id="q" class="lv-field" type="text" autocomplete="off" spellcheck="false" autofocus
+      <input id="q" class="lv-field" type="text" autocomplete="off" spellcheck="false"
              placeholder="Search an East Lakeview address" aria-label="Search an address">
       <button id="clearq" aria-label="Clear">&times;</button>
       <div id="hits" role="listbox"></div>
@@ -324,7 +329,7 @@ body.hasaddr #prompt{display:none}
   <div id="lower">
     <div id="rail">
       <div class="standing">
-        <p class="where" id="where">Every line the city has drawn through one address.</p>
+        <p class="where" id="where">Who is responsible for this spot?</p>
         <p class="sub" id="sub"></p>
         <div class="tryit" id="tryit"></div>
       </div>
@@ -338,12 +343,12 @@ body.hasaddr #prompt{display:none}
       <div class="tail" id="tail"></div>
       <div class="colophon lv-foot">
         <p>Boundaries come from the City of Chicago's own ArcGIS service and the open data portal, clipped to East Lakeview, then tested against your address point in the browser. Search covers Diversey to Irving Park, the lake to Racine, because that is the extent of the data loaded here.</p>
-        <p>Responsibility notes are drawn from CDOT, Streets and Sanitation, Water Management, the Park District and the ward office. Programmes and prices change. Treat the links as the authority and this as the map of where to look.</p>
+        <p>Responsibility notes are drawn from CDOT, Streets and Sanitation, Water Management, the Park District and the ward office. Programs and prices change. Treat the links as the authority and this as the map of where to look.</p>
         <p>Base map <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Geocoding by Nominatim.</p>
       </div>
     </div>
     <div id="map">
-      <div id="prompt"><div>Search an address above to see which jurisdictions contain it. Until then, the boundaries are just lines.</div></div>
+      <div id="prompt"><div>Pick an address to see which of these lines apply to it.</div></div>
       <div class="attrib">&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &middot; Boundaries: City of Chicago</div>
     </div>
   </div>
@@ -375,7 +380,7 @@ const G9="Who owns the ground in front of you", G0="Nearest to you";
 const GROUPS = {
  "Who represents you":["--g1","Five ballots, five different maps. None of them line up."],
  "How you get counted":["--g2","Boundaries that exist so somebody can total you up."],
- "What can be built":["--g3","The rules your neighbours build under, and you do too."],
+ "What can be built":["--g3","The rules your neighbors build under, and you do too."],
  "Where the money moves":["--g4","Property tax that never reaches the general fund."],
  "Who answers the call":["--g5","911 routing and community policing, from the block up."],
  "Where kids go to school":["--g6","Attendance boundaries. A right to a seat, not a requirement."],
@@ -564,6 +569,23 @@ DATA.unmapped.forEach(u=>{
 
 /* try-it chips */
 const tryit=document.getElementById("tryit");
+/* Standing in front of the thing is when the question comes up, so offer the
+   spot you are on before asking for an address. Not inside another site's
+   frame, where the browser refuses to share a location. */
+if(navigator.geolocation&&window.self===window.top){
+  const b=document.createElement("button"),msg=document.createElement("p");
+  b.className="lv-btn--primary";b.textContent="Use my location";msg.id="locmsg";msg.setAttribute("role","status");
+  b.onclick=()=>{msg.textContent="Finding you...";
+    navigator.geolocation.getCurrentPosition(async p=>{
+      const lat=p.coords.latitude,lon=p.coords.longitude;
+      if(!within(lat,lon)){msg.textContent="You are outside East Lakeview. Try one of these addresses instead.";return;}
+      let name="Where you are standing";
+      try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lon}`)).json();
+        if(j.address)name="Near "+label(j);}catch(err){}
+      msg.textContent="";goTo(lat,lon,name);
+    },()=>{msg.textContent="Could not get your location. Type an address instead.";},{enableHighAccuracy:true,timeout:10000});};
+  tryit.appendChild(b);tryit.appendChild(msg);
+}
 EXAMPLES.forEach(a=>{const b=document.createElement("button");b.textContent=a;
   b.onclick=()=>{q.value=a;lookup(a,true);};tryit.appendChild(b);});
 
@@ -599,7 +621,7 @@ function render(){
   const hit=polys.filter(l=>state[l.key].val).length;
   document.getElementById("sub").innerHTML = ADDR
     ? `Sits inside <b>${hit}</b> of ${polys.length} mapped jurisdictions, plus ${DATA.unmapped.length} the city does not publish. ${DATA.ground.length} more things out front belong to somebody else.`
-    : `${polys.length} boundaries mapped across East Lakeview, plus ${DATA.ground.length} notes on who owns the concrete, the grass and the pipe in front of any building here.`;
+    : `Type an address or pick one below. You get its ward, districts and schools out of ${polys.length} mapped boundaries, and who owns the sidewalk, the tree and the pipe out front.`;
   tally();
 }
 
@@ -613,6 +635,9 @@ function goTo(lat,lon,label){
   else marker=L.marker([lat,lon],{icon:L.divIcon({className:"",html:'<div class="here"></div>',
     iconSize:[14,14],iconAnchor:[7,7]}),zIndexOffset:1000,interactive:false}).addTo(map);
   resolve(lat,lon);
+  // open the two answers people come for, so the result is not a list of closed drawers
+  ["Who represents you","Who owns the ground in front of you"].forEach(g=>{
+    const s=document.querySelector(`.grp[data-g="${CSS.escape(g)}"]`);if(s)s.classList.add("open");});
   map.setView([lat,lon],Math.max(map.getZoom(),15),{animate:true});
   if(!Object.values(state).some(s=>s.on))DATA.layers.forEach(l=>setOn(l.key,DEFAULTS.includes(l.key)));
 }
@@ -663,7 +688,7 @@ async function lookup(v,auto){
       b.textContent=label(x);
       b.onclick=()=>pick(x);hits.appendChild(b);});
   }catch(err){
-    hits.innerHTML='<div class="msg">Geocoder unreachable. Check the connection and try again.</div>';}
+    hits.innerHTML='<div class="msg">Address search is not answering. Check your connection and try again.</div>';}
 }
 function label(x){
   const a=x.address||{};
@@ -689,7 +714,7 @@ exp.onclick=()=>{const anyClosed=[...document.querySelectorAll(".grp")].some(s=>
 render();
 DATA.layers.forEach(l=>setOn(l.key,DEFAULTS.includes(l.key)));
 document.querySelector(`.grp[data-g="${CSS.escape(G9)}"]`).classList.add("open");
-q.focus();
+if(matchMedia("(pointer:fine)").matches&&window.self===window.top)q.focus();
 } /* end start() */
 </script>
 </body>
