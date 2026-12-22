@@ -40,3 +40,6 @@ given East Lakeview address, plus notes on who owns the physical stuff out front
   The app calls this out rather than silently correcting it.
 - Officials' names come from the city's GIS attributes and can lag. If you update
   one, update it in `content.py` and note the source.
+
+## Design
+Uses the shared Lakeview design system. The block between `lakeview:start` and `lakeview:end` in the page's `<style>` is a copy of `design/lakeview.css` in `caseyhudetz/lab-template`. Do not edit the copy: change the source, then replace the block. App styles go below it and use its variables rather than raw hex values.
